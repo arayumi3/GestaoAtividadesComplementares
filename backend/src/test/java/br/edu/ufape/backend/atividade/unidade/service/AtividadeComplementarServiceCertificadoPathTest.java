@@ -33,164 +33,168 @@ import br.edu.ufape.backend.atividade.service.AtividadeComplementarService;
 import br.edu.ufape.backend.atividade.service.AuditoriaConformidadeService;
 import br.edu.ufape.backend.certificado.model.Certificado;
 import br.edu.ufape.backend.certificado.service.ArmazenamentoCertificadoService;
+import br.edu.ufape.backend.solicitacao.contrato.SolicitacaoContrato;
 import br.edu.ufape.backend.usuario.contrato.UsuarioContrato;
 import br.edu.ufape.backend.usuario.model.Estudante;
 
 @ExtendWith(MockitoExtension.class)
 class AtividadeComplementarServiceCertificadoPathTest {
 
-	private static final String EMAIL = "estudante@ufape.edu.br";
-	private static final Long ID_ATIVIDADE = 1L;
+    private static final String EMAIL = "estudante@ufape.edu.br";
+    private static final Long ID_ATIVIDADE = 1L;
 
-	@TempDir
-	Path diretorioCertificados;
+    @TempDir
+    Path diretorioCertificados;
 
-	@Mock
-	private AtividadeComplementarRepository atividadeRepository;
+    @Mock
+    private AtividadeComplementarRepository atividadeRepository;
 
-	@Mock
-	private UsuarioContrato usuarioContrato;
+    @Mock
+    private UsuarioContrato usuarioContrato;
 
-	@Mock
-	private ArmazenamentoCertificadoService armazenamentoCertificadoService;
+    @Mock
+    private ArmazenamentoCertificadoService armazenamentoCertificadoService;
 
-	@Mock
-	private AuditoriaConformidadeService auditoriaConformidadeService;
+    @Mock
+    private AuditoriaConformidadeService auditoriaConformidadeService;
 
-	@Mock
-	private ParecerConformidadeRepository parecerConformidadeRepository;
+    @Mock
+    private ParecerConformidadeRepository parecerConformidadeRepository;
 
-	private AtividadeComplementarService service;
-	private Estudante estudante;
+    @Mock
+    private SolicitacaoContrato solicitacaoContrato;
 
-	@BeforeEach
-	void setUp() {
-		service = new AtividadeComplementarService(atividadeRepository, usuarioContrato,
-				armazenamentoCertificadoService, auditoriaConformidadeService, parecerConformidadeRepository,
-				diretorioCertificados.toString());
+    private AtividadeComplementarService service;
+    private Estudante estudante;
 
-		estudante = new Estudante("Estudante", EMAIL, "hash");
-		estudante.setId(1L);
-		when(usuarioContrato.buscarPorEmail(EMAIL)).thenReturn(Optional.of(estudante));
-	}
+    @BeforeEach
+    void setUp() {
+        service = new AtividadeComplementarService(atividadeRepository, usuarioContrato,
+                armazenamentoCertificadoService, auditoriaConformidadeService, parecerConformidadeRepository,
+                solicitacaoContrato, diretorioCertificados.toString());
 
-	private AtividadeComplementar criarAtividadeComCertificado(String referencia) {
-		Certificado certificado = new Certificado("certificado.pdf", "application/pdf", 100L, referencia);
-		AtividadeComplementar atividade = new AtividadeComplementar("Atividade de teste", "Instituicao",
-				LocalDate.now(), 10, Natureza.ACC, Categoria.PESQUISA, certificado, estudante);
-		atividade.setId(ID_ATIVIDADE);
-		return atividade;
-	}
+        estudante = new Estudante("Estudante", EMAIL, "hash");
+        estudante.setId(1L);
+        when(usuarioContrato.buscarPorEmail(EMAIL)).thenReturn(Optional.of(estudante));
+    }
 
-	private void criarSymlink(Path link, Path alvo) {
-		try {
-			Files.createSymbolicLink(link, alvo);
-		} catch (IOException | UnsupportedOperationException e) {
-			Assumptions.abort("Ambiente nao suporta criacao de symlinks: " + e.getClass().getSimpleName());
-		}
-	}
+    private AtividadeComplementar criarAtividadeComCertificado(String referencia) {
+        Certificado certificado = new Certificado("certificado.pdf", "application/pdf", 100L, referencia);
+        AtividadeComplementar atividade = new AtividadeComplementar("Atividade de teste", "Instituicao",
+                LocalDate.now(), 10, Natureza.ACC, Categoria.PESQUISA, certificado, estudante);
+        atividade.setId(ID_ATIVIDADE);
+        return atividade;
+    }
 
-	@Test
-	@DisplayName("Deve baixar certificado legitimo armazenado dentro do diretorio configurado")
-	void deveBaixarCertificadoLegitimoDentroDoDiretorio() throws IOException {
-		Path arquivoLegitimo = diretorioCertificados.resolve("legitimo.pdf");
-		Files.writeString(arquivoLegitimo, "PDF-CONTENT");
+    private void criarSymlink(Path link, Path alvo) {
+        try {
+            Files.createSymbolicLink(link, alvo);
+        } catch (IOException | UnsupportedOperationException e) {
+            Assumptions.abort("Ambiente nao suporta criacao de symlinks: " + e.getClass().getSimpleName());
+        }
+    }
 
-		AtividadeComplementar atividade = criarAtividadeComCertificado(arquivoLegitimo.toString());
-		when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
+    @Test
+    @DisplayName("Deve baixar certificado legitimo armazenado dentro do diretorio configurado")
+    void deveBaixarCertificadoLegitimoDentroDoDiretorio() throws IOException {
+        Path arquivoLegitimo = diretorioCertificados.resolve("legitimo.pdf");
+        Files.writeString(arquivoLegitimo, "PDF-CONTENT");
 
-		Resource resource = service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL);
+        AtividadeComplementar atividade = criarAtividadeComCertificado(arquivoLegitimo.toString());
+        when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
 
-		assertTrue(resource.exists());
-		assertTrue(resource.isReadable());
-		try (java.io.InputStream is = resource.getInputStream()) {
-			assertEquals("PDF-CONTENT", new String(is.readAllBytes()));
-		}
-	}
+        Resource resource = service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL);
 
-	@Test
-	@DisplayName("Deve recusar referencia de certificado que escapa do diretorio configurado (path traversal)")
-	void deveRecusarReferenciaComTraversalForaDoDiretorio() throws IOException {
-		Path arquivoForaDoDiretorio = Files.writeString(
-				diretorioCertificados.resolveSibling("fora-do-diretorio-" + System.nanoTime() + ".txt"), "segredo");
-		String referenciaTraversal = diretorioCertificados.resolve("../" + arquivoForaDoDiretorio.getFileName())
-				.toString();
+        assertTrue(resource.exists());
+        assertTrue(resource.isReadable());
+        try (java.io.InputStream is = resource.getInputStream()) {
+            assertEquals("PDF-CONTENT", new String(is.readAllBytes()));
+        }
+    }
 
-		AtividadeComplementar atividade = criarAtividadeComCertificado(referenciaTraversal);
-		when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
+    @Test
+    @DisplayName("Deve recusar referencia de certificado que escapa do diretorio configurado (path traversal)")
+    void deveRecusarReferenciaComTraversalForaDoDiretorio() throws IOException {
+        Path arquivoForaDoDiretorio = Files.writeString(
+                diretorioCertificados.resolveSibling("fora-do-diretorio-" + System.nanoTime() + ".txt"), "segredo");
+        String referenciaTraversal = diretorioCertificados.resolve("../" + arquivoForaDoDiretorio.getFileName())
+                .toString();
 
-		assertThrows(AtividadeNaoEncontradaException.class, () -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
-	}
+        AtividadeComplementar atividade = criarAtividadeComCertificado(referenciaTraversal);
+        when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
 
-	@Test
-	@DisplayName("Deve recusar symlink dentro do diretorio que aponta para arquivo fora da raiz")
-	void deveRecusarSymlinkApontandoParaForaDaRaiz() throws IOException {
-		Path arquivoExterno = Files
-				.writeString(diretorioCertificados.resolveSibling("externo-" + System.nanoTime() + ".pdf"), "SEGREDO");
-		Path link = diretorioCertificados.resolve("link.pdf");
-		criarSymlink(link, arquivoExterno);
+        assertThrows(AtividadeNaoEncontradaException.class, () -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
+    }
 
-		AtividadeComplementar atividade = criarAtividadeComCertificado(link.toString());
-		when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
+    @Test
+    @DisplayName("Deve recusar symlink dentro do diretorio que aponta para arquivo fora da raiz")
+    void deveRecusarSymlinkApontandoParaForaDaRaiz() throws IOException {
+        Path arquivoExterno = Files
+                .writeString(diretorioCertificados.resolveSibling("externo-" + System.nanoTime() + ".pdf"), "SEGREDO");
+        Path link = diretorioCertificados.resolve("link.pdf");
+        criarSymlink(link, arquivoExterno);
 
-		AtividadeNaoEncontradaException excecao = assertThrows(AtividadeNaoEncontradaException.class,
-				() -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
+        AtividadeComplementar atividade = criarAtividadeComCertificado(link.toString());
+        when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
 
-		assertEquals("Arquivo físico do certificado não encontrado no servidor.", excecao.getMessage());
-		assertFalse(excecao.getMessage().contains(arquivoExterno.toString()));
-	}
+        AtividadeNaoEncontradaException excecao = assertThrows(AtividadeNaoEncontradaException.class,
+                () -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
 
-	@Test
-	@DisplayName("Deve baixar certificado quando o symlink aponta para arquivo dentro da propria raiz")
-	void devePermitirSymlinkDentroDaRaiz() throws IOException {
-		Path alvo = diretorioCertificados.resolve("alvo.pdf");
-		Files.writeString(alvo, "PDF-INTERNO");
-		Path link = diretorioCertificados.resolve("interno-link.pdf");
-		criarSymlink(link, alvo);
+        assertEquals("Arquivo físico do certificado não encontrado no servidor.", excecao.getMessage());
+        assertFalse(excecao.getMessage().contains(arquivoExterno.toString()));
+    }
 
-		AtividadeComplementar atividade = criarAtividadeComCertificado(link.toString());
-		when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
+    @Test
+    @DisplayName("Deve baixar certificado quando o symlink aponta para arquivo dentro da propria raiz")
+    void devePermitirSymlinkDentroDaRaiz() throws IOException {
+        Path alvo = diretorioCertificados.resolve("alvo.pdf");
+        Files.writeString(alvo, "PDF-INTERNO");
+        Path link = diretorioCertificados.resolve("interno-link.pdf");
+        criarSymlink(link, alvo);
 
-		Resource resource = service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL);
+        AtividadeComplementar atividade = criarAtividadeComCertificado(link.toString());
+        when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
 
-		assertTrue(resource.exists());
-		try (java.io.InputStream is = resource.getInputStream()) {
-			assertEquals("PDF-INTERNO", new String(is.readAllBytes()));
-		}
-	}
+        Resource resource = service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL);
 
-	@Test
-	@DisplayName("Deve tratar arquivo inexistente dentro da raiz como nao encontrado sem vazar detalhes do filesystem")
-	void deveTratarArquivoInexistenteComoNaoEncontrado() {
-		Path inexistente = diretorioCertificados.resolve("nao-existe.pdf");
+        assertTrue(resource.exists());
+        try (java.io.InputStream is = resource.getInputStream()) {
+            assertEquals("PDF-INTERNO", new String(is.readAllBytes()));
+        }
+    }
 
-		AtividadeComplementar atividade = criarAtividadeComCertificado(inexistente.toString());
-		when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
+    @Test
+    @DisplayName("Deve tratar arquivo inexistente dentro da raiz como nao encontrado sem vazar detalhes do filesystem")
+    void deveTratarArquivoInexistenteComoNaoEncontrado() {
+        Path inexistente = diretorioCertificados.resolve("nao-existe.pdf");
 
-		AtividadeNaoEncontradaException excecao = assertThrows(AtividadeNaoEncontradaException.class,
-				() -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
+        AtividadeComplementar atividade = criarAtividadeComCertificado(inexistente.toString());
+        when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
 
-		assertEquals("Arquivo físico do certificado não encontrado no servidor.", excecao.getMessage());
-		assertFalse(excecao.getMessage().contains(inexistente.toString()));
-		assertNull(excecao.getCause());
-	}
+        AtividadeNaoEncontradaException excecao = assertThrows(AtividadeNaoEncontradaException.class,
+                () -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
 
-	@Test
-	@DisplayName("Deve retornar a mesma mensagem para symlink quebrado, sem expor o alvo")
-	void deveTratarSymlinkQuebradoComoNaoEncontrado() throws IOException {
-		Path alvoRemovido = diretorioCertificados.resolve("alvo-removido.pdf");
-		Files.writeString(alvoRemovido, "TEMP");
-		Path link = diretorioCertificados.resolve("quebrado.pdf");
-		criarSymlink(link, alvoRemovido);
-		Files.delete(alvoRemovido);
+        assertEquals("Arquivo físico do certificado não encontrado no servidor.", excecao.getMessage());
+        assertFalse(excecao.getMessage().contains(inexistente.toString()));
+        assertNull(excecao.getCause());
+    }
 
-		AtividadeComplementar atividade = criarAtividadeComCertificado(link.toString());
-		when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
+    @Test
+    @DisplayName("Deve retornar a mesma mensagem para symlink quebrado, sem expor o alvo")
+    void deveTratarSymlinkQuebradoComoNaoEncontrado() throws IOException {
+        Path alvoRemovido = diretorioCertificados.resolve("alvo-removido.pdf");
+        Files.writeString(alvoRemovido, "TEMP");
+        Path link = diretorioCertificados.resolve("quebrado.pdf");
+        criarSymlink(link, alvoRemovido);
+        Files.delete(alvoRemovido);
 
-		AtividadeNaoEncontradaException excecao = assertThrows(AtividadeNaoEncontradaException.class,
-				() -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
+        AtividadeComplementar atividade = criarAtividadeComCertificado(link.toString());
+        when(atividadeRepository.findById(ID_ATIVIDADE)).thenReturn(Optional.of(atividade));
 
-		assertEquals("Arquivo físico do certificado não encontrado no servidor.", excecao.getMessage());
-		assertFalse(excecao.getMessage().contains(alvoRemovido.toString()));
-	}
+        AtividadeNaoEncontradaException excecao = assertThrows(AtividadeNaoEncontradaException.class,
+                () -> service.obterArquivoCertificado(ID_ATIVIDADE, EMAIL));
+
+        assertEquals("Arquivo físico do certificado não encontrado no servidor.", excecao.getMessage());
+        assertFalse(excecao.getMessage().contains(alvoRemovido.toString()));
+    }
 }

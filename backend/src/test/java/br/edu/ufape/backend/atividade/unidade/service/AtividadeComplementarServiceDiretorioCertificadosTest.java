@@ -17,61 +17,65 @@ import br.edu.ufape.backend.atividade.repository.ParecerConformidadeRepository;
 import br.edu.ufape.backend.atividade.service.AtividadeComplementarService;
 import br.edu.ufape.backend.atividade.service.AuditoriaConformidadeService;
 import br.edu.ufape.backend.certificado.service.ArmazenamentoCertificadoService;
+import br.edu.ufape.backend.solicitacao.contrato.SolicitacaoContrato;
 import br.edu.ufape.backend.usuario.contrato.UsuarioContrato;
 
 @ExtendWith(MockitoExtension.class)
 class AtividadeComplementarServiceDiretorioCertificadosTest {
 
-	private static final Path FALLBACK = Path.of("certificados").toAbsolutePath().normalize();
+    private static final Path FALLBACK = Path.of("certificados").toAbsolutePath().normalize();
 
-	@TempDir
-	Path diretorioConfigurado;
+    @TempDir
+    Path diretorioConfigurado;
 
-	@Mock
-	private AtividadeComplementarRepository atividadeRepository;
+    @Mock
+    private AtividadeComplementarRepository atividadeRepository;
 
-	@Mock
-	private UsuarioContrato usuarioContrato;
+    @Mock
+    private UsuarioContrato usuarioContrato;
 
-	@Mock
-	private ArmazenamentoCertificadoService armazenamentoCertificadoService;
+    @Mock
+    private ArmazenamentoCertificadoService armazenamentoCertificadoService;
 
-	@Mock
-	private AuditoriaConformidadeService auditoriaConformidadeService;
+    @Mock
+    private AuditoriaConformidadeService auditoriaConformidadeService;
 
-	@Mock
-	private ParecerConformidadeRepository parecerConformidadeRepository;
+    @Mock
+    private ParecerConformidadeRepository parecerConformidadeRepository;
 
-	private Path diretorioResolvido(String configuracao) {
-		AtividadeComplementarService service = new AtividadeComplementarService(atividadeRepository, usuarioContrato,
-				armazenamentoCertificadoService, auditoriaConformidadeService, parecerConformidadeRepository,
-				configuracao);
-		return (Path) ReflectionTestUtils.getField(service, "diretorioCertificados");
-	}
+    @Mock
+    private SolicitacaoContrato solicitacaoContrato;
 
-	@Test
-	@DisplayName("Deve manter o diretorio configurado quando a configuracao e valida")
-	void deveManterDiretorioConfigurado() {
-		Path esperado = diretorioConfigurado.toAbsolutePath().normalize();
+    private Path diretorioResolvido(String configuracao) {
+        AtividadeComplementarService service = new AtividadeComplementarService(atividadeRepository, usuarioContrato,
+                armazenamentoCertificadoService, auditoriaConformidadeService, parecerConformidadeRepository,
+                solicitacaoContrato, configuracao);
+        return (Path) ReflectionTestUtils.getField(service, "diretorioCertificados");
+    }
 
-		assertEquals(esperado, diretorioResolvido(diretorioConfigurado.toString()));
-	}
+    @Test
+    @DisplayName("Deve manter o diretorio configurado quando a configuracao e valida")
+    void deveManterDiretorioConfigurado() {
+        Path esperado = diretorioConfigurado.toAbsolutePath().normalize();
 
-	@Test
-	@DisplayName("Deve usar o diretorio padrao quando a configuracao e nula")
-	void deveUsarFallbackQuandoConfiguracaoNula() {
-		assertEquals(FALLBACK, diretorioResolvido(null));
-	}
+        assertEquals(esperado, diretorioResolvido(diretorioConfigurado.toString()));
+    }
 
-	@Test
-	@DisplayName("Deve usar o diretorio padrao quando a configuracao e vazia")
-	void deveUsarFallbackQuandoConfiguracaoVazia() {
-		assertEquals(FALLBACK, diretorioResolvido(""));
-	}
+    @Test
+    @DisplayName("Deve usar o diretorio padrao quando a configuracao e nula")
+    void deveUsarFallbackQuandoConfiguracaoNula() {
+        assertEquals(FALLBACK, diretorioResolvido(null));
+    }
 
-	@Test
-	@DisplayName("Deve usar o diretorio padrao quando a configuracao contem apenas espacos")
-	void deveUsarFallbackQuandoConfiguracaoEmBranco() {
-		assertEquals(FALLBACK, diretorioResolvido("   "));
-	}
+    @Test
+    @DisplayName("Deve usar o diretorio padrao quando a configuracao e vazia")
+    void deveUsarFallbackQuandoConfiguracaoVazia() {
+        assertEquals(FALLBACK, diretorioResolvido(""));
+    }
+
+    @Test
+    @DisplayName("Deve usar o diretorio padrao quando a configuracao contem apenas espacos")
+    void deveUsarFallbackQuandoConfiguracaoEmBranco() {
+        assertEquals(FALLBACK, diretorioResolvido("   "));
+    }
 }

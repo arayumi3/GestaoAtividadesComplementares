@@ -25,6 +25,7 @@ import br.edu.ufape.backend.solicitacao.exception.EstudanteSemAtividadesExceptio
 import br.edu.ufape.backend.solicitacao.exception.SolicitacaoEmAbertoException;
 import br.edu.ufape.backend.solicitacao.exception.SolicitacaoNaoEncontradaException;
 import br.edu.ufape.backend.solicitacao.exception.TransicaoEstadoInvalidaException;
+import br.edu.ufape.backend.atividade.exception.AtividadeVinculadaASolicitacaoException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -132,4 +133,10 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new ErroResponse(
 				"Ocorreu um erro interno inesperado no servidor.", HttpStatus.INTERNAL_SERVER_ERROR.value()));
 	}
+
+    @ExceptionHandler(AtividadeVinculadaASolicitacaoException.class)
+    public ResponseEntity<ErroResponse> tratarAtividadeVinculadaASolicitacao(AtividadeVinculadaASolicitacaoException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErroResponse(ex.getMessage(), HttpStatus.CONFLICT.value()));
+    }
 }
